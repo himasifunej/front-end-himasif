@@ -3,8 +3,8 @@
  * Urutan: foto resmi semua calon → lalu per calon: video → frame burst; SATU PER SATU, prioritas rendah,
  * supaya ±200 HP di NAT kampus tidak menarik semuanya bersamaan.
  *
- * Video memakai <link rel="prefetch">: storage BE (v2.himasif.id) tidak mengirim header CORS, jadi fetch()
- * ke blob tidak bisa; prefetch cukup mengisi cache HTTP (Cache-Control: max-age 7 hari di storage).
+ * Video memakai <link rel="prefetch">: cukup mengisi cache HTTP. URL media BE sudah lewat proxy
+ * /media/** (utils/media.ts), yang mengirim Cache-Control panjang.
  * Bila belum selesai saat kartu diketuk, video tetap diputar sambil streaming.
  */
 export function useIntroPreload() {
