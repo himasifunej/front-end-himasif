@@ -13,63 +13,42 @@
 
                 <div v-if="!authenticated">
                     <AppButtonSecondary v-if="!authenticated" class="text-white"
-                        data-modal-target="authentication-modal" @click="userDropdown.hide()" v-show="!authenticated"
+                        data-modal-target="authentication-modal" @click="hideUserDropdown()" v-show="!authenticated"
                         data-modal-toggle="authentication-modal">
                         Masuk
                     </AppButtonSecondary>
                 </div>
 
-                <button type="button" ref="userDropdownTrigger" v-if="authenticated"
-                    class="flex text-sm bg-card-hover dark:bg-card-hover-dark rounded-full border border-border-primary dark:border-border-primary-dark lg:mr-0 focus:ring-0 justify-start items-center py-0.5 pl-0.5 pr-2 gap-2"
-                    id="user-menu-button" aria-expanded="false" data-dropdown-toggle="user-dropdown"
-                    data-dropdown-placement="bottom-end">
-                    <span class="sr-only">Open user menu</span>
-
-                    <div
-                        class="text-center text-text-primary dark:text-text-primary-dark text-lg font-normal font-['Poppins'] leading-7 tracking-widest w-7 h-7 rounded-full bg-card-primary dark:bg-card-primary-dark">
-                        A</div>
-
-                    <NuxtImg src="/icon/Iconly/Light/ArrowDown.svg" :alt="'dropdown navbar icon'" width="15"
-                        class="w-[10px] invert dark:invert-0" />
-                </button>
-
-                <!-- Dropdown menu -->
-                <div class="z-50 p-2 hidden text-deskripsi bg-card-primary dark:bg-card-primary-dark rounded-lg border border-border-primary dark:border-border-primary-dark shadow w-32"
-                    id="user-dropdown" ref="userDropdownContent">
-
-                    <template v-if="authenticated">
-                        <div class="space-y-1.5 text-text-primary dark:text-text-primary-dark w-full">
-                            <h5>Hai, {{ getFirstName(username) }} 👋 </h5>
-
-                            <button type="button" data-modal-target="profile-modal" data-modal-toggle="profile-modal"
-                                class="w-full bg-card-primary dark:bg-card-primary-dark hover:bg-[#FF6D00] dark:hover:hover:bg-[#FF6D00] active:bg-[#FF7E1D] dark:active:active:bg-[#FF7E1D] px-2 py-1 flex items-center gap-1.5 rounded">
-                                <NuxtImg src="/icon/Iconly/Light/Profile-account.svg" class="invert dark:invert-0" width="10"></NuxtImg>
-                                <p>Profil</p>
-                            </button>
-
-
-                            <div class="w-full border-b border-b-border-primary dark:border-b-border-primary-dark">
-                            </div>
-
-                            <button type="button" @click="logout()"
-                                class="w-full bg-card-primary dark:bg-card-primary-dark hover:bg-[#FF0000] active:bg-[#FF3030] dark:hover:bg-[#FF0000] dark:active:bg-[#FF3030] px-2 py-1 flex items-center gap-1.5 rounded">
-                                <NuxtImg src="/icon/Iconly/Light/Logout.svg" class="invert dark:invert-0" width="14"></NuxtImg>
-                                <p>Keluar</p>
-                            </button>
-                        </div>
-                    </template>
-
-                    <button type="button" data-modal-target="authentication-modal" @click="userDropdown.hide()"
-                        v-show="!authenticated" data-modal-toggle="authentication-modal"
-                        class="flex justify-start items-center text-white gap-[5px] pl-2 py-1 pr-12 bg-card-primary dark:bg-card-primary-dark hover:bg-[#ff6d00] active:bg-[#ff7d1d] rounded">
-                        <NuxtImg src="/icon/Iconly/Light/ArrowDown.svg" :alt="'dropdown navbar icon'" width="15"
-                            class="w-[10px]" />
-
-                        <div class="text-white text-[10px] font-normal leading-[15px]">Masuk
-                        </div>
+                <!-- Menu akun: dikendalikan Vue (bukan Flowbite). Flowbite hanya mengikat tombol yang sudah ada saat
+                     halaman dimuat, jadi setelah masuk tanpa muat ulang (form navbar / tautan masuk) tombol ini mati. -->
+                <div v-if="authenticated" ref="accountMenu" class="relative">
+                    <button type="button" id="user-menu-button" data-test="account-button"
+                        class="flex text-sm bg-card-hover dark:bg-card-hover-dark rounded-full border border-border-primary dark:border-border-primary-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6D00] justify-start items-center py-0.5 pl-0.5 pr-2 gap-2 max-w-[11rem]"
+                        :aria-expanded="accountOpen ? 'true' : 'false'" aria-haspopup="menu" aria-controls="user-dropdown"
+                        :aria-label="`Akun: ${fullName}`" @click.stop="accountOpen = !accountOpen">
+                        <span aria-hidden="true"
+                            class="shrink-0 text-center text-text-primary dark:text-text-primary-dark text-lg font-normal font-['Poppins'] leading-7 w-7 h-7 rounded-full bg-card-primary dark:bg-card-primary-dark">
+                            {{ getUsernameInitial }}</span>
+                        <span class="hidden sm:inline truncate text-text-primary dark:text-text-primary-dark text-deskripsi" data-test="account-first-name">{{ firstName }}</span>
+                        <NuxtImg src="/icon/Iconly/Light/ArrowDown.svg" alt="" width="15"
+                            class="shrink-0 w-[10px] invert dark:invert-0 transition-transform" :class="accountOpen ? 'rotate-180' : ''" />
                     </button>
 
+                    <div v-show="accountOpen" id="user-dropdown" role="menu" data-test="account-menu"
+                        class="absolute right-0 top-full mt-2 z-50 p-3 w-60 text-deskripsi bg-card-primary dark:bg-card-primary-dark rounded-lg border border-border-primary dark:border-border-primary-dark shadow-lg text-text-primary dark:text-text-primary-dark space-y-2">
+                        <p class="text-xs text-text-secondary dark:text-text-secondary-dark">Masuk sebagai</p>
+                        <p class="font-semibold break-words" data-test="account-full-name">{{ fullName }}</p>
+                        <p v-if="accountNim" class="text-text-secondary dark:text-text-secondary-dark tabular-nums" data-test="account-nim">NIM {{ accountNim }}</p>
+                        <div class="border-b border-b-border-primary dark:border-b-border-primary-dark"></div>
+                        <button type="button" role="menuitem" @click="logout()" data-test="account-logout"
+                            class="w-full hover:bg-[#FF0000] hover:text-white active:bg-[#FF3030] px-2 py-1.5 flex items-center gap-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6D00]">
+                            <NuxtImg src="/icon/Iconly/Light/Logout.svg" class="invert dark:invert-0" width="14" alt=""></NuxtImg>
+                            <span>Keluar</span>
+                        </button>
+                    </div>
+                </div>
 
+                <div>
                     <Teleport to="body">
 
                         <div id="authentication-modal" tabindex="-1" aria-hidden="true"
@@ -97,10 +76,10 @@
 
                                         <div class="py-[18.5px] pl-6 pr-8 w-[calc(100vw-2rem)] max-w-[400px]" v-show="!isForgetPassword">
                                             <div class="flex">
-                                                <h3 class="text-title-4">Masuk</h3>
-                                                <div class="absolute bg-bg-primary border dark:bg-bg-primary-dark border-border-primary dark:border-border-primary-dark rounded-full w-8 h-8 top-4 right-4 flex items-center justify-center cursor-pointer"
+                                                <h3 class="text-title-4 text-text-primary dark:text-text-primary-dark">Masuk</h3>
+                                                <div class="absolute text-text-primary dark:text-white bg-bg-primary border dark:bg-bg-primary-dark border-border-primary dark:border-border-primary-dark rounded-full w-8 h-8 top-4 right-4 flex items-center justify-center cursor-pointer"
                                                     data-modal-hide="authentication-modal">
-                                                    <svg width="20px" height="20px" fill="#fff" viewBox="-3.5 0 19 19"
+                                                    <svg width="20px" height="20px" fill="currentColor" viewBox="-3.5 0 19 19"
                                                         xmlns="http://www.w3.org/2000/svg" class="cf-icon-svg">
                                                         <path
                                                             d="M11.383 13.644A1.03 1.03 0 0 1 9.928 15.1L6 11.172 2.072 15.1a1.03 1.03 0 1 1-1.455-1.456l3.928-3.928L.617 5.79a1.03 1.03 0 1 1 1.455-1.456L6 8.261l3.928-3.928a1.03 1.03 0 0 1 1.455 1.456L7.455 9.716z" />
@@ -155,8 +134,7 @@
 
                                                 <div @click="isForgetPassword = !isForgetPassword"
                                                     class="cursor-pointer text-deskripsi text-text-secondary dark:text-text-secondary-dark my-4">
-                                                    Lupa
-                                                    password?</div>
+                                                    Lupa password / link masuk hilang?</div>
 
                                                 <div class="flex">
                                                     <AppButtonPrimary type="submit"
@@ -168,17 +146,21 @@
                                         </div>
 
                                         <div class="py-[18.5px] pl-6 pr-8 w-[calc(100vw-2rem)] max-w-[400px]" v-show="isForgetPassword">
-                                            <h3 class="text-title-4 mb-4 pr-10">Lupa password?</h3>
-                                            <div class="absolute bg-bg-primary dark:bg-bg-primary-dark border border-border-primary dark:border-border-primary-dark rounded-full w-8 h-8 top-4 right-4 flex items-center justify-center cursor-pointer"
+                                            <h3 class="text-title-4 mb-4 pr-10 text-text-primary dark:text-text-primary-dark">Kirim ulang link masuk</h3>
+                                            <div class="absolute text-text-primary dark:text-white bg-bg-primary dark:bg-bg-primary-dark border border-border-primary dark:border-border-primary-dark rounded-full w-8 h-8 top-4 right-4 flex items-center justify-center cursor-pointer"
                                                 data-modal-hide="authentication-modal" @click="isForgetPassword = false">
-                                                <svg width="20px" height="20px" fill="#fff" viewBox="-3.5 0 19 19" xmlns="http://www.w3.org/2000/svg" class="cf-icon-svg">
+                                                <svg width="20px" height="20px" fill="currentColor" viewBox="-3.5 0 19 19" xmlns="http://www.w3.org/2000/svg" class="cf-icon-svg">
                                                     <path d="M11.383 13.644A1.03 1.03 0 0 1 9.928 15.1L6 11.172 2.072 15.1a1.03 1.03 0 1 1-1.455-1.456l3.928-3.928L.617 5.79a1.03 1.03 0 1 1 1.455-1.456L6 8.261l3.928-3.928a1.03 1.03 0 0 1 1.455 1.456L7.455 9.716z" />
                                                 </svg>
                                             </div>
                                             <div class="space-y-3 text-deskripsi text-text-secondary dark:text-text-secondary-dark">
                                                 <p>Untuk voting, masuk lewat <span class="text-text-primary dark:text-text-primary-dark">tautan masuk di email voting</span> yang dikirim ke email UNEJ kamu. Tidak perlu password.</p>
-                                                <p>Tautan hilang atau kedaluwarsa? Hubungi panitia lewat Instagram <a href="https://www.instagram.com/himasif/" target="_blank" rel="noopener" class="text-[#FF6D00] underline">@himasif</a> untuk dikirim ulang.</p>
+                                                <p>Tautan itu bisa dibuka lagi, juga di HP lain, sampai kamu memilih. Password tetap ada di email yang sama.</p>
                                             </div>
+                                            <div class="mt-4 text-text-primary dark:text-text-primary-dark">
+                                                <VoteResendLink />
+                                            </div>
+                                            <p class="mt-3 text-deskripsi text-text-secondary dark:text-text-secondary-dark">Masih belum masuk? Hubungi panitia lewat Instagram <a href="https://www.instagram.com/himasif/" target="_blank" rel="noopener" class="text-[#FF6D00] underline">@himasif</a>.</p>
                                             <button type="button" @click="isForgetPassword = false" class="mt-4 text-deskripsi text-text-secondary dark:text-text-secondary-dark underline">Kembali ke form masuk</button>
                                         </div>
 
@@ -407,9 +389,21 @@
                     </div>
 
                     <div class="border-t border-t-border-primary dark:border-t-border-primary-dark pt-4 lg:hidden">
-                        <AppButtonSecondary v-if="!authenticated" class="text-white">
+                        <!-- Dulu tombol ini tanpa aksi: tidak membuka form masuk. -->
+                        <AppButtonSecondary v-if="!authenticated" class="text-white" @click="openLoginModal()">
                             Masuk
                         </AppButtonSecondary>
+                        <div v-else class="flex items-center gap-3" data-test="mobile-account">
+                            <span aria-hidden="true"
+                                class="shrink-0 w-10 h-10 rounded-full border border-border-primary dark:border-border-primary-dark bg-card-primary dark:bg-card-primary-dark flex items-center justify-center text-lg">{{ getUsernameInitial }}</span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs text-text-secondary dark:text-text-secondary-dark">Masuk sebagai</p>
+                                <p class="font-semibold break-words">{{ fullName }}</p>
+                                <p v-if="accountNim" class="text-deskripsi text-text-secondary dark:text-text-secondary-dark tabular-nums">NIM {{ accountNim }}</p>
+                            </div>
+                            <button type="button" @click="logout()"
+                                class="shrink-0 px-3 py-1.5 rounded-lg border border-[#FF0000] text-[#FF3030] hover:bg-[#FF0000] hover:text-white">Keluar</button>
+                        </div>
                     </div>
 
 
@@ -426,7 +420,7 @@
 </template>
 
 <script setup>
-import { initDropdowns, initModals, Dropdown, initCollapses, Collapse } from 'flowbite';
+import { initDropdowns, initModals, initCollapses } from 'flowbite';
 import { AppAlertConfirm, AppAlertSuccess, AppAlertError } from '#components';
 import { useDarkMode } from '@/composables/useDarkMode';
 
@@ -439,6 +433,15 @@ const isEditProfile = ref(false)
 const isOpen = ref(false)
 
 const { authenticateUser, logUserOut } = useAuthStore()
+const navRoute = useRoute()
+// Tombol "Masuk" (belum login) dulu memanggil userDropdown.hide() → flowbite melempar galat karena dropdown belum ada.
+function openLoginModal() {
+    document.getElementById('main-navbar-toggle')?.click()
+    document.querySelector('[data-modal-toggle="authentication-modal"]')?.click()
+}
+function hideUserDropdown() {
+    accountOpen.value = false
+}
 const alertStore = useAlertsStore()
 const { authenticated } = storeToRefs(useAuthStore())
 
@@ -453,9 +456,21 @@ const user = ref({
 const username = ref(useCookie('username').value)
 const navbarStore = useNavbarStore()
 const passwordShow = ref(false)
-const userDropdownContent = ref(null)
-const userDropdownTrigger = ref(null)
-const userDropdown = ref(null)
+const accountMenu = ref(null)
+const accountOpen = ref(false)
+// NIM akun yang masuk: cookie "nim" (diisi saat masuk) atau state bersama dari halaman voting (/v2/me).
+const sharedNim = useState('account-nim', () => useCookie('nim').value || '')
+const nim = computed({ get: () => sharedNim.value || '', set: (v) => { sharedNim.value = v || '' } })
+
+function onDocClick(e) {
+    if (accountOpen.value && accountMenu.value && !accountMenu.value.contains(e.target)) accountOpen.value = false
+}
+function onDocKey(e) {
+    if (e.key === 'Escape' && accountOpen.value) {
+        accountOpen.value = false
+        document.getElementById('user-menu-button')?.focus()
+    }
+}
 
 // const navbarTrigger = ref(null)
 // const navbarContent = ref(null)
@@ -463,20 +478,42 @@ const userDropdown = ref(null)
 
 
 
+// Sesi bisa dibuat di luar navbar (tautan masuk, form di /app/vote/masuk): ambil ulang nama dari cookie.
+watch(authenticated, (v) => {
+    if (v) {
+        username.value = useCookie('username').value
+        nim.value = useCookie('nim').value
+    } else {
+        accountOpen.value = false
+    }
+})
+// Halaman voting memperbarui nama/NIM dari /v2/me (sesi lama belum punya cookie nim).
+const sessionVersion = computed(() => useAuthStore().sessionVersion)
+watch(sessionVersion, () => {
+    username.value = useCookie('username').value
+    nim.value = useCookie('nim').value
+})
+watch(() => navRoute.fullPath, () => { accountOpen.value = false })
+
+const fullName = computed(() => String(username.value || 'Pemilih').trim() || 'Pemilih')
+const firstName = computed(() => fullName.value.split(/\s+/)[0])
+const accountNim = computed(() => String(nim.value || "").trim())
+
 const getUsernameInitial = computed(() => {
-    return username.value[0]
+    return String(username.value || useCookie('username').value || 'P').trim().charAt(0).toUpperCase() || 'P'
 })
 
 function getFirstName(fullName) {
-    return fullName.split(" ")[0];
+    return String(fullName || useCookie('username').value || 'Pemilih').split(" ")[0];
 }
 
 const login = async () => {
-    await authenticateUser(user.value)
-
-    if (authenticated) {
-        username.value = useCookie('username').value
-    }
+    const ok = await authenticateUser(user.value)
+    if (!ok) return
+    username.value = useCookie('username').value
+    // Login di navbar hanya untuk voting: selalu ke halaman voting, yang menampilkan surat suara,
+    // "Kamu sudah memilih", atau alasan tidak bisa memilih (insiden 13 Nov: berhasil masuk tapi tetap di halaman lama).
+    if (navRoute.path !== AFTER_LOGIN_PATH) await navigateTo(AFTER_LOGIN_PATH)
 }
 
 const updateProfile = async () => {
@@ -496,9 +533,10 @@ const updateProfile = async () => {
 
 
 const logout = async () => {
+    accountOpen.value = false
     await logUserOut()
-    userDropdown.value.hide()
     username.value = ''
+    nim.value = ''
     user.value.email = ''
     user.value.password = ''
     user.value.remember_me = 0
@@ -508,6 +546,11 @@ const togglePassword = () => {
     passwordShow.value = !passwordShow.value
 }
 
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', onDocClick)
+    document.removeEventListener('keydown', onDocKey)
+})
 
 onMounted(() => {
     initDropdowns()
@@ -519,7 +562,8 @@ onMounted(() => {
     // navbarContent.value = document.getElementById('main-navbar')
     // navbarCollapse.value = new Collapse(navbarTrigger, navbarContent)
 
-    userDropdown.value = new Dropdown(userDropdownContent.value, userDropdownTrigger.value, { placement: 'bottom-end' })
+    document.addEventListener('click', onDocClick)
+    document.addEventListener('keydown', onDocKey)
 
     if (!authenticated) {
         navbarStore.setActiveNav('/')

@@ -38,9 +38,9 @@ const ALLOWLIST: Rule[] = [
   { methods: ["GET"], pattern: /^(vote-status|logout)$/ },
   // Voting v2 (himasif-id-v2-be docs/handoff/voting-api-v2.md)
   { methods: ["GET"], pattern: /^v2\/elections\/(current|\d{1,10})$/ },
-  { methods: ["GET"], pattern: /^v2\/elections\/\d{1,10}\/(result|receipt)$/ },
-  { methods: ["POST"], pattern: /^v2\/elections\/\d{1,10}\/vote$/ },
-  { methods: ["POST"], pattern: /^v2\/auth\/(magic-link|login|logout)$/ },
+  { methods: ["GET"], pattern: /^v2\/elections\/\d{1,10}\/(result|receipt|preview)$/ },
+  { methods: ["POST"], pattern: /^v2\/elections\/\d{1,10}\/(confirm|vote)$/ },
+  { methods: ["POST"], pattern: /^v2\/auth\/(magic-link|magic-link\/resend|login|logout)$/ },
   { methods: ["GET"], pattern: /^v2\/me$/ },
 ];
 
@@ -106,6 +106,6 @@ export default defineEventHandler(async (event) => {
 
   return sendProxy(event, target, {
     headers,
-    fetchOptions: { method, body, redirect: "manual" },
+    fetchOptions: { method, body: body ? new Uint8Array(body) : undefined, redirect: "manual" },
   });
 });
