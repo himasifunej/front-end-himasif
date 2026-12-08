@@ -10,7 +10,7 @@
     "postinstall": "nuxt prepare",
     "start": "NITRO_PORT=8989 node .output/server/index.mjs",
     "typecheck": "nuxi typecheck",
-    "test": "node --experimental-strip-types --no-warnings --test tests/useVoting.test.mjs tests/media.test.mjs"
+    "test": "node --experimental-strip-types --no-warnings --test tests/useVoting.test.mjs tests/media.test.mjs tests/emailAssets.test.mjs"
   },
   "devDependencies": {
     "@nuxt/devtools": "latest",
