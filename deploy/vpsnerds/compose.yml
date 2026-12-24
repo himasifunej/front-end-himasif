@@ -1,0 +1,23 @@
+# Front end himasif.id di VPSNerds. Cara pakai: docs/vpsnerds.md
+name: himasif-fe
+services:
+  web:
+    image: himasif-fe:${TAG:-latest}
+    container_name: himasif-fe
+    restart: unless-stopped
+    env_file: ${FE_ENV:-/home/enowx/.config/himasif-fe/fe.env}
+    ports:
+      - "127.0.0.1:8895:3000" # hanya lokal; publik lewat tunnel cloudflared
+    volumes:
+      - cache:/cache
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.5
+    pids_limit: 200
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  cache:
