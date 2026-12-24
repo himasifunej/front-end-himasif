@@ -1,0 +1,32 @@
+# DIPASANG SAAT CUTOVER ke /data/coolify/proxy/dynamic/himasif-fe.yaml, SETELAH DNS menunjuk ke server ini
+# (Let's Encrypt HTTP-01 gagal bila DNS masih ke Vercel, dan kegagalan berulang kena batas). Lihat docs/vpsnerds.md.
+http:
+  routers:
+    himasif-fe-http:
+      entryPoints: [http]
+      rule: Host(`himasif.id`) || Host(`www.himasif.id`)
+      middlewares: [himasif-fe-https]
+      service: himasif-fe
+    himasif-fe-www:
+      entryPoints: [https]
+      rule: Host(`www.himasif.id`)
+      middlewares: [himasif-fe-apex]
+      service: himasif-fe
+      tls: { certResolver: letsencrypt }
+    himasif-fe:
+      entryPoints: [https]
+      rule: Host(`himasif.id`)
+      middlewares: [himasif-fe-gzip]
+      service: himasif-fe
+      tls: { certResolver: letsencrypt }
+  middlewares:
+    himasif-fe-https:
+      redirectScheme: { scheme: https, permanent: true }
+    himasif-fe-apex:
+      redirectRegex: { regex: "^https://www\\.himasif\\.id/(.*)", replacement: "https://himasif.id/${1}", permanent: true }
+    himasif-fe-gzip:
+      compress: {}
+  services:
+    himasif-fe:
+      loadBalancer:
+        servers: [{ url: "http://himasif-fe:3000" }]

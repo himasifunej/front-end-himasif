@@ -1,5 +1,7 @@
 # Proxy API BE (x-api-key keluar dari bundle publik)
 
+> Hosting di luar Vercel (VPSNerds): lihat [vpsnerds.md](vpsnerds.md).
+
 Status: 10 Nov 2026, branch `fix/api-key-server-proxy`. Konteks BE: `himasif-id-v2-be/docs/voting-security.md` (PR #29).
 
 ## Masalah
