@@ -11,7 +11,7 @@ RUN npx nuxt prepare && npx nuxt build
 
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 NUXT_MEDIA_CACHE_DIR=/cache/media
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 NUXT_MEDIA_CACHE_DIR=/cache/media MALLOC_ARENA_MAX=2
 COPY --from=build /app/.output ./.output
 RUN mkdir -p /cache/media && chown -R node:node /cache
 USER node
