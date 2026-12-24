@@ -7,14 +7,44 @@ Dibuat 24 Des 2026. himasif.id mati sejak 20 Des karena team Vercel Hobby melewa
 https://fe-himasif.tiyoouw.my.id.
 Draft memakai BE produksi: login, voting, dan formulir di draft adalah sungguhan.
 
+## Operasi sehari-hari
+**Merge ke main TIDAK lagi membuat situs berubah.** Tidak ada deploy otomatis; setelah merge, jalankan sendiri:
+
+```bash
+ssh enowx@vpsnerds                          # lewat Tailscale
+~/ops/himasif-fe/deploy.sh main             # build ±1 menit, lalu ganti container
+```
+Situs terputus beberapa detik saat container diganti. Bila health check gagal, image sebelumnya dipasang lagi otomatis.
+
+**Rollback**
+```bash
+~/ops/himasif-fe/deploy.sh <commit>         # build ulang versi mana pun; cari hash di `git log main`
+# Lebih cepat (tanpa build), ke image sebelumnya yang masih disimpan:
+sudo docker images himasif-fe               # lihat TAG
+cd ~/ops/himasif-fe && echo TAG=<tag> > .env && sudo docker compose up -d --wait
+```
+
+**Log dan kondisi**
+```bash
+sudo docker logs -f --tail 100 himasif-fe     # app: galat SSR, [media], [ipx-cache], [webhooks/ses]
+sudo docker logs --tail 100 himasif-edge      # proxy & sertifikat (tanpa access log: URL magic link memuat token)
+sudo docker ps --filter name=himasif          # (healthy)?
+sudo docker stats --no-stream himasif-fe himasif-edge
+journalctl --user -u himasif-fe-tls -n 20     # pemeriksaan DNS/sertifikat
+python deploy/vpsnerds/watch_cutover.py --once   # dari laptop: DNS, sertifikat, halaman
+```
+Log dibatasi 3 x 10 MB per container dan hilang saat container diganti oleh deploy.
+
 ## WebShield (diuji 24 Des 2026 dari 139.180.154.21)
 20 dari 20 permintaan curl biasa lolos: 15 GET API berisi JSON, 5 gambar `/storage` berisi byte gambar asli,
-tanpa halaman tantangan. Ini bukan jaminan ke depan: semua lalu lintas kini datang dari satu IP. Sebagai
-pencegahan, minta admin hosting (IDCloudHost, akun `himasifi`) memasukkan **139.180.154.21** ke whitelist Imunify360.
+tanpa halaman tantangan. Ini bukan jaminan ke depan: semua lalu lintas kini datang dari satu IP. Whitelist IP di
+IDCloudHost sengaja tidak diminta (keputusan owner, 25 Des 2026). Bila gambar/API mulai gagal dengan log
+"upstream bukan media ... text/html", itulah yang perlu diminta: **139.180.154.21** di Imunify360.
 
 ## Susunan
 ```
-pengunjung -> Cloudflare -> tunnel vpsnerds -> 127.0.0.1:8895 -> container himasif-fe (Nitro node-server) -> v2.himasif.id
+himasif.id: pengunjung -> container himasif-edge (Traefik, TLS) -> container himasif-fe (Nitro node-server) -> v2.himasif.id
+draft:      pengunjung -> Cloudflare -> tunnel vpsnerds -> 127.0.0.1:8895 -> himasif-fe
 ```
 - `~/ops/himasif-fe/`: `src/`, `compose.yml`, `.env` (`TAG`). Rahasia: `~/.config/himasif-fe/fe.env` (0600).
 - Container: 768 MB, 1,5 CPU, `unless-stopped`, read-only, health check `/api/health` (tidak memanggil BE).
@@ -22,8 +52,7 @@ pengunjung -> Cloudflare -> tunnel vpsnerds -> 127.0.0.1:8895 -> container himas
   paralel ke BE. BE mati atau menantang: salinan lama tetap disajikan. Header `x-media-cache: HIT|MISS|STALE`.
 - `/_ipx` (hasil `<NuxtImg>`) juga di-cache di disk, maksimal 256 MB, paling banyak 2 diproses bersamaan. Tanpa ini
   sharp memproses ulang gambar untuk setiap pengunjung dan container kehabisan memori (terjadi 24 Des 17.37 UTC).
-- Deploy: `bash ~/ops/himasif-fe/src/deploy/vpsnerds/deploy.sh main`. Build ±1 menit dengan batas 3 GB / 2 CPU.
-  **Merge ke main tidak lagi otomatis live**; jalankan perintah ini.
+- Build memakai builder terpisah dengan batas 3 GB / 2 CPU.
 
 ## Env
 | Nama | Nilai dari |
@@ -67,11 +96,10 @@ hanya lewat tunnel bisa dibuka dari IP publik dengan menebak hostname. `himasif-
   sertifikat per hostname setelah menunjuk ke sini. apex dan www independen. Perpanjangan otomatis oleh Traefik.
 - Tutup semuanya: `sudo systemctl disable --now himasif-edge-net`. Coolify, spacedev, dan tunnel tidak terpengaruh.
 
-## Cutover
-Server siap. **Yang tersisa hanya dua record DNS, diubah owner di cPanel.** Setelah itu jalankan dari laptop:
-`python deploy/vpsnerds/watch_cutover.py`.
+## Cutover (selesai 24 Des 2026 17.34 UTC)
+Dua record DNS yang diubah owner di cPanel:
 
-| Nama | Sekarang (TTL 14400) | Menjadi |
+| Nama | Sebelum (TTL 14400) | Sekarang |
 |---|---|---|
 | `himasif.id.` | A `216.198.79.193` | A `139.180.154.21` |
 | `www.himasif.id.` | CNAME `68cb8357c5f8edd9.vercel-dns-017.com` | CNAME `himasif.id` |
@@ -79,11 +107,8 @@ Server siap. **Yang tersisa hanya dua record DNS, diubah owner di cPanel.** Sete
 EDIT, jangan hapus lalu buat lagi: ada wildcard `*.himasif.id` ke server lain yang akan menjawab untuk `www` bila
 record-nya hilang. Jangan tambah AAAA (IPv6 server tertutup).
 
-**Downtime tambahan:** tidak ada; situs sudah mati. Sertifikat biasanya terbit 1–3 menit setelah DNS berubah. Resolver
-yang menyimpan record lama masih melihat galat Vercel paling lama 4 jam.
-
-**Rollback:** kembalikan dua record ke kolom "Sekarang". Berguna hanya setelah Vercel membuka blokir. Jangan hapus
-domain dari proyek Vercel sebelum stabil. Rollback versi app: `deploy.sh <commit lama>`.
+**Kembali ke Vercel:** kembalikan dua record ke kolom "Sebelum". Berguna hanya setelah Vercel membuka blokir. Jangan hapus
+domain dari proyek Vercel sebelum stabil.
 
 ### Catatan DNS sebelum cutover (dibaca 24 Des 2026 dari ns01 dan ns02.cloudhost.id, SOA 2026121001)
 ```
