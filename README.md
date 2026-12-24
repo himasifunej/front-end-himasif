@@ -1,4 +1,15 @@
-# Nuxt 3 Minimal Starter
+# Front end himasif.id (Nuxt 3)
+
+Produksi berjalan di VPSNerds, bukan lagi di Vercel. **Merge ke `main` tidak otomatis live.** Setelah merge:
+
+```bash
+ssh enowx@vpsnerds '~/ops/himasif-fe/deploy.sh main'        # deploy
+ssh enowx@vpsnerds '~/ops/himasif-fe/deploy.sh <commit>'    # rollback
+ssh enowx@vpsnerds 'sudo docker logs --tail 100 himasif-fe' # log
+```
+
+Rincian (env, proxy, sertifikat, rollback cepat): [docs/vpsnerds.md](docs/vpsnerds.md).
+Proxy API ke back end: [docs/api-proxy.md](docs/api-proxy.md). Alur: `fix/*` atau `feat/*` → PR ke `dev` → PR ke `main`.
 
 Look at the [Nuxt 3 documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
 
