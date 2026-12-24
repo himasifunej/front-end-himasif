@@ -3,7 +3,8 @@
 Dibuat 24 Des 2026. himasif.id mati sejak 20 Des karena team Vercel Hobby melewati batas transfer (402
 `DEPLOYMENT_DISABLED`). Hanya front end yang pindah; BE tetap di cPanel (`v2.himasif.id`).
 
-**Status: DRAFT di https://fe-himasif.tiyoouw.my.id (noindex). himasif.id dan DNS-nya belum disentuh.**
+**Status: siap produksi untuk himasif.id dan www; menunggu perubahan DNS oleh owner.** Hostname draft (noindex):
+https://fe-himasif.tiyoouw.my.id.
 Draft memakai BE produksi: login, voting, dan formulir di draft adalah sungguhan.
 
 ## WebShield (diuji 24 Des 2026 dari 139.180.154.21)
@@ -29,15 +30,15 @@ pengunjung -> Cloudflare -> tunnel vpsnerds -> 127.0.0.1:8895 -> container himas
 | `NUXT_BE_PROXY_SECRET` | vault `himasif-fe-proxy-secret` (sama dengan Vercel) |
 | `NUXT_BE_API_BASE` | `https://v2.himasif.id/api` (di Vercel: `API_BASE_URL`) |
 | `NUXT_PUBLIC_REVEAL_PREVIEW` | `false` |
-| `NUXT_CLIENT_IP_HEADER` | draft: `cf-connecting-ip`; setelah cutover lewat Traefik: `x-real-ip` |
-| `NUXT_NOINDEX` | draft: `true`; setelah cutover: hapus |
+| `NUXT_CLIENT_IP_HEADER` | `cf-connecting-ip,x-real-ip` |
+| `NUXT_INDEX_HOSTS` | `himasif.id,www.himasif.id` (hostname lain noindex) |
 | `NUXT_MEDIA_CACHE_MAX_MB` | `2048` |
 
 ## Yang bergantung pada Vercel / hostname
 | Hal | Hasil |
 |---|---|
 | `VERCEL_ENV` -> `revealPreview` | **diperbaiki**: di luar Vercel dulu menyala di produksi |
-| `vercel.json` CSP `/app/vote`, noindex dev | **diperbaiki**: `routeRules` dan `NUXT_NOINDEX`. Tidak ada rewrite atau cron |
+| `vercel.json` CSP `/app/vote`, noindex dev | **diperbaiki**: `routeRules` dan `NUXT_INDEX_HOSTS`. Tidak ada rewrite atau cron |
 | IP pengunjung (`x-real-ip`) untuk rate limit BE | **diperbaiki**: di belakang Cloudflare bisa dipalsukan; kini ditimpa header tepercaya |
 | Cache CDN `/media` | **diganti** cache disk |
 | `<NuxtImg>` | otomatis memakai `ipx` + sharp, tanpa perubahan |
@@ -46,57 +47,65 @@ pengunjung -> Cloudflare -> tunnel vpsnerds -> 127.0.0.1:8895 -> container himas
 | CORS / CSRF / OAuth | CORS BE `*`; FE memakai Bearer token (tanpa CSRF); tidak ada OAuth di FE |
 | `FE_PROXY_SECRET` di BE | tidak berubah; tidak terikat IP |
 
-## Cutover (BELUM DIJALANKAN)
-Domain apex tidak bisa memakai CNAME di DNS cPanel, jadi tunnel Cloudflare tidak bisa dipakai untuk `himasif.id`
-selama nameserver-nya di cloudhost.id. Pilihan yang dipakai: **IP publik + Traefik Coolify + Let's Encrypt**.
-Dari internet semua port masuk server ini sekarang tertutup (22, 80, 443, 8000, 8080, 6001 diuji); yang perlu
-dibuka hanya **80/tcp dan 443/tcp**.
+## Proxy publik `himasif-edge`
+```
+internet :80/:443 -> iptables (himasif-edge-net) -> container himasif-edge (Traefik) -> himasif-fe:3000
+```
+Terpisah dari Traefik Coolify, yang tetap tertutup dari internet: kalau dibuka, semua aplikasi Coolify yang seharusnya
+hanya lewat tunnel bisa dibuka dari IP publik dengan menebak hostname. `himasif-edge` hanya mengenal `himasif.id` dan
+`www.himasif.id`; hostname lain mendapat 404 (HTTP) atau handshake ditolak (HTTPS). Tanpa docker.sock.
 
-Konsekuensi: himasif.id tidak di belakang CDN, jadi seluruh transfer memakai kuota VPSNerds. Cek kuotanya dulu.
+- NAT: `/usr/local/sbin/himasif-edge-net` + `himasif-edge-net.service` (dari `edge-net.sh`).
+- Izin: `/etc/ufw/after.rules`, rantai DOCKER-USER, sebelum `-i enp1s0 -j DROP`. Maks 500 koneksi per IP, lalu terima
+  80/443 yang menuju 10.0.240.2 saja.
+- Batas: 300 permintaan/dtk per IP (lonjakan 2000), 500 bersamaan, body 3 MB. Sengaja longgar: Wi-Fi kampus keluar
+  lewat satu IP. Rate limit login/voting tetap di BE.
+- IP pengunjung: Traefik menulis `X-Real-Ip` dan membuang `Cf-Connecting-Ip`; draft lewat Cloudflare memakai `cf-connecting-ip`.
+- TLS: timer user `himasif-fe-tls` (`tls-when-ready.sh`) mengecek kedua nameserver tiap menit dan baru meminta
+  sertifikat per hostname setelah menunjuk ke sini. apex dan www independen. Perpanjangan otomatis oleh Traefik.
+- Tutup semuanya: `sudo systemctl disable --now himasif-edge-net`. Coolify, spacedev, dan tunnel tidak terpengaruh.
 
-1. **Owner (cPanel > Zone Editor), beberapa jam sebelumnya:** turunkan TTL dua record di bawah dari 14400 ke 300.
-2. **Server:** di `/etc/ufw/after.rules`, tepat SEBELUM baris `-A DOCKER-USER -i enp1s0 -j DROP`, tambahkan lalu `sudo ufw reload`:
-   ```
-   -A DOCKER-USER -i enp1s0 -p tcp -m conntrack --ctorigdstport 80 --ctdir ORIGINAL -j RETURN
-   -A DOCKER-USER -i enp1s0 -p tcp -m conntrack --ctorigdstport 443 --ctdir ORIGINAL -j RETURN
-   ```
-   Uji dari luar: 80 dan 443 terbuka, 22/8000/8080/6001 tetap tertutup. Bila 80 tetap tertutup, periksa firewall di panel VPSNerds.
-3. **Server:** di `fe.env` ubah `NUXT_CLIENT_IP_HEADER=x-real-ip` dan hapus `NUXT_NOINDEX`; salin
-   `deploy/vpsnerds/compose.override.yml` ke `~/ops/himasif-fe/`; `sudo docker compose up -d`.
-   Draft lewat tunnel harus dimatikan di langkah ini (hapus ingress dan CNAME `fe-himasif`), karena IP di jalur itu
-   tidak lagi dibaca dengan benar.
-4. **Owner (cPanel > Zone Editor), hanya dua record ini:**
+## Cutover
+Server siap. **Yang tersisa hanya dua record DNS, diubah owner di cPanel.** Setelah itu jalankan dari laptop:
+`python deploy/vpsnerds/watch_cutover.py`.
 
-   | Nama | Sekarang | Menjadi |
-   |---|---|---|
-   | `himasif.id.` | A `216.198.79.193` | A `139.180.154.21` |
-   | `www.himasif.id.` | CNAME `68cb8357c5f8edd9.vercel-dns-017.com` | CNAME `himasif.id` |
+| Nama | Sekarang (TTL 14400) | Menjadi |
+|---|---|---|
+| `himasif.id.` | A `216.198.79.193` | A `139.180.154.21` |
+| `www.himasif.id.` | CNAME `68cb8357c5f8edd9.vercel-dns-017.com` | CNAME `himasif.id` |
 
-   Jangan tambah AAAA (IPv6 server tertutup). **Jangan sentuh** MX, `mail`, SPF/TXT, DKIM (CNAME `_domainkey`),
-   `_dmarc`, wildcard `*`, `v2`, `preview`, `space`, `spacedev`, `oprec`, `photobooth`. MX menunjuk ke
-   `mail.himasif.id` (A sendiri), jadi email tidak terpengaruh. SPF berisi `a`: IP VPSNerds ikut diizinkan; tidak
-   masalah, cPanel tetap tercantum lewat `ip4:`.
-5. **Server**, setelah `nslookup himasif.id ns01.cloudhost.id` menjawab 139.180.154.21: salin
-   `deploy/vpsnerds/traefik-himasif-fe.yaml` ke `/data/coolify/proxy/dynamic/himasif-fe.yaml`. Traefik memuatnya
-   sendiri dan sertifikat keduanya terbit otomatis (HTTP-01), biasanya dalam semenit. Perpanjangan juga otomatis
-   selama port 80 terbuka.
-6. **Uji:** beranda, `/media`, `www` dialihkan ke apex, tidak ada `x-robots-tag`, link pendek, `/paste/...`, dan
-   `x-ratelimit-remaining` di `/api/be/setting` terpisah per jaringan serta tidak berubah oleh header `X-Real-IP` palsu.
+EDIT, jangan hapus lalu buat lagi: ada wildcard `*.himasif.id` ke server lain yang akan menjawab untuk `www` bila
+record-nya hilang. Jangan tambah AAAA (IPv6 server tertutup).
 
-**Downtime:** tidak ada tambahan; situs sudah mati. Resolver yang menyimpan record lama melihat 402 sampai TTL habis
-(5 menit bila langkah 1 sudah berlaku, paling lama 4 jam bila dilewati).
+**Downtime tambahan:** tidak ada; situs sudah mati. Sertifikat biasanya terbit 1–3 menit setelah DNS berubah. Resolver
+yang menyimpan record lama masih melihat galat Vercel paling lama 4 jam.
 
-**Rollback:** kembalikan dua record ke kolom "Sekarang", hapus `himasif-fe.yaml`, tutup lagi port (hapus dua baris,
-`ufw reload`). Berguna hanya setelah Vercel membuka blokir team. Jangan hapus domain dari proyek Vercel sebelum stabil.
-Rollback versi: `deploy.sh <commit lama>`.
+**Rollback:** kembalikan dua record ke kolom "Sekarang". Berguna hanya setelah Vercel membuka blokir. Jangan hapus
+domain dari proyek Vercel sebelum stabil. Rollback versi app: `deploy.sh <commit lama>`.
 
-**Lain-lain setelah cutover**
+### Catatan DNS sebelum cutover (dibaca 24 Des 2026 dari ns01 dan ns02.cloudhost.id, SOA 2026121001)
+```
+himasif.id.                     14400  A      216.198.79.193
+www.himasif.id.                 14400  CNAME  68cb8357c5f8edd9.vercel-dns-017.com.
+dev.himasif.id.                 14400  CNAME  9edfda40e4095fbe.vercel-dns-017.com.
+himasif.id.                     86400  NS     ns01.cloudhost.id. ns02.cloudhost.id.
+himasif.id.                     14400  MX     10 mail.himasif.id.
+mail.himasif.id.                14400  A      103.76.121.148
+v2.himasif.id.                  14400  A      103.76.121.148
+himasif.id.                     14400  TXT    "v=spf1 include:spf.idcloudhost.com include:spf.antispamcloud.com include:amazonses.com ip4:103.76.121.148 a mx ~all"
+himasif.id.                     14400  TXT    "google-site-verification=yH2BpSMKytQkTsNNN5ljUD_GayV66W-_owDq1J3jn80"
+_dmarc.himasif.id.              14400  TXT    "v=DMARC1; p=none;"
+default._domainkey.himasif.id.  14400  TXT    "v=DKIM1; h=sha256; k=rsa; p=..." (tidak disentuh)
+*.himasif.id.                   14400  A      104.192.1.244 dan 162.0.227.145
+```
+Tidak ada AAAA atau CAA. CNAME DKIM Amazon SES dan record ZeptoMail tidak terdaftar di sini (nama selektornya tidak
+diketahui dari luar); jangan disentuh.
+
+**Setelah cutover**
 - SES: langganan SNS tetap `https://himasif.id/webhooks/ses`. Cek statusnya masih *Confirmed*; notifikasi bounce sejak 20 Des kemungkinan hilang.
 - Gambar email lama pulih sendiri karena alamatnya sama.
 - `dev.himasif.id` masih di Vercel dan ikut mati; belum termasuk pemindahan ini.
 - Teks "di Vercel" pada runbook pemilihan BE perlu diganti dengan `fe.env` di server ini.
 
-**Belum teruji:** jalur Traefik + Let's Encrypt dan firewall panel VPSNerds (keduanya baru bisa diuji saat cutover).
-
-**Alternatif jangka panjang:** pindahkan nameserver himasif.id ke Cloudflare. Apex bisa lewat tunnel (tanpa membuka
-port) dan mendapat CDN, tetapi seluruh record, termasuk email, harus disalin tepat dulu.
+**Kuota:** paket Server44 (dulu VPSNerds) 7 TB per bulan, hanya trafik keluar; lewat kuota ditagih per GB, tidak
+diblokir. Server mengirim ±1,4 GB/hari (sysstat 16–24 Des) dan himasif.id ±3–5 GB/minggu: total ±65 GB/bulan.

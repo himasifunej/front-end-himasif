@@ -13,7 +13,7 @@ export default defineNuxtConfig({
     beMediaBase: "",
     // Hosting selain Vercel (docs/vpsnerds.md). Semua kosong di Vercel.
     clientIpHeader: "", // NUXT_CLIENT_IP_HEADER
-    noindex: "", // NUXT_NOINDEX=true untuk draft/staging
+    indexHosts: "", // NUXT_INDEX_HOSTS: bila diisi, hostname lain mendapat noindex
     mediaCacheDir: "", // NUXT_MEDIA_CACHE_DIR: aktifkan cache disk /media
     mediaCacheMaxMb: 2048, // NUXT_MEDIA_CACHE_MAX_MB
     public: {

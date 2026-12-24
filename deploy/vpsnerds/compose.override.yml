@@ -1,7 +1,0 @@
-# DIPASANG SAAT CUTOVER (docs/vpsnerds.md): container bisa dicapai Traefik Coolify.
-services:
-  web:
-    networks: [default, coolify]
-networks:
-  coolify:
-    external: true

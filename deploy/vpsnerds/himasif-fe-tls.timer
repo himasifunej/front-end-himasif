@@ -1,0 +1,7 @@
+[Unit]
+Description=Cek DNS himasif.id tiap menit
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+[Install]
+WantedBy=timers.target

@@ -23,8 +23,9 @@ sudo docker buildx build --builder himasif-fe --load -t "himasif-fe:$tag" "$SRC"
 sudo docker buildx stop himasif-fe >/dev/null
 
 cp "$SRC/deploy/vpsnerds/compose.yml" "$BASE/compose.yml"
+# Rute proxy hanya disalin bila belum ada: setelah cutover berisi status sertifikat (tls-when-ready.sh).
+mkdir -p "$BASE/edge"; [ -f "$BASE/edge/himasif.yaml" ] || cp "$SRC/deploy/vpsnerds/edge/himasif.yaml" "$BASE/edge/"
 up() { echo "TAG=$1" >"$BASE/.env"; (cd "$BASE" && sudo docker compose up -d --wait --wait-timeout 90); }
-# compose.override.yml (jaringan Traefik setelah cutover) dibaca otomatis bila ada.
 if up "$tag"; then
   echo "live: $tag (sebelumnya: ${prev:-tidak ada})"
   sudo docker images himasif-fe --format '{{.Tag}}' | grep -vxF -e "$tag" -e "${prev:-$tag}" | sed 's/^/himasif-fe:/' | xargs -r sudo docker rmi >/dev/null || true
