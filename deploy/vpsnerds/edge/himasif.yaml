@@ -1,0 +1,42 @@
+# Rute proxy publik himasif.id. `tls: {}` = belum meminta sertifikat; tls-when-ready.sh menggantinya per hostname
+# setelah DNS menunjuk ke server ini. Jangan isi certResolver dengan tangan sebelum itu (batas Let's Encrypt).
+tls:
+  options:
+    default: { sniStrict: true, minVersion: VersionTLS12 } # hostname lain: handshake ditolak
+http:
+  routers:
+    web:
+      entryPoints: [web]
+      rule: Host(`himasif.id`) || Host(`www.himasif.id`)
+      middlewares: [limit, https]
+      service: fe
+    www:
+      entryPoints: [websecure]
+      rule: Host(`www.himasif.id`)
+      middlewares: [limit, headers, apex]
+      service: fe
+      tls: {} # www.himasif.id
+    apex:
+      entryPoints: [websecure]
+      rule: Host(`himasif.id`)
+      middlewares: [limit, inflight, body, headers, gzip]
+      service: fe
+      tls: {} # himasif.id
+  middlewares:
+    https: { redirectScheme: { scheme: https, permanent: true } }
+    apex: { redirectRegex: { regex: "^https://www\\.himasif\\.id/(.*)", replacement: "https://himasif.id/${1}", permanent: true } }
+    gzip: { compress: {} }
+    body: { buffering: { maxRequestBodyBytes: 3145728 } } # app sendiri membatasi 2 MB
+    # Longgar: satu kelas/lab di Wi-Fi kampus keluar lewat satu IP, dan satu halaman ±100 permintaan.
+    limit: { rateLimit: { average: 300, period: 1s, burst: 2000 } }
+    inflight: { inFlightReq: { amount: 500 } }
+    headers:
+      headers:
+        customRequestHeaders:
+          Cf-Connecting-Ip: "" # dibuang: di jalur ini hanya bisa datang dari pemalsu. X-Real-Ip ditulis Traefik.
+        customResponseHeaders:
+          Strict-Transport-Security: "max-age=63072000" # sama dengan di Vercel
+  services:
+    fe:
+      loadBalancer:
+        servers: [{ url: "http://himasif-fe:3000" }]
