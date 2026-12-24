@@ -53,11 +53,17 @@ def run(verify=True):
         res.append(ok)
         print(f"  {'OK   ' if ok else 'BELUM'} {name}: {str(info)[:150]}")
 
+    def points_here(base, host):
+        a = [x for x in doh(base, host, "A") if x.replace(".", "").isdigit()]
+        return a == [IP], a
     for who, base in DOH.items():
         for host in ("himasif.id", "www.himasif.id"):
-            check(f"DNS {host} ({who})", lambda: ((a := [x for x in doh(base, host, "A") if x[0].isdigit()]) == [IP], a))
-    for name, kind, want in KEEP:
-        check(f"tetap: {kind} {name}", lambda: (any(want in x.replace('"', "") for x in (a := doh(DOH["google"], name, kind))), a))
+            check(f"DNS {host} ({who})", lambda: points_here(base, host))
+    def kept(name, kind, want):
+        a = doh(DOH["google"], name, kind)
+        return any(want in x.replace('"', "") for x in a), a
+    for keep in KEEP:
+        check(f"tetap: {keep[1]} {keep[0]}", lambda: kept(*keep))
     for host in ("himasif.id", "www.himasif.id"):
         def cert():
             c = get(host, "/api/health", verify=verify)[3]
