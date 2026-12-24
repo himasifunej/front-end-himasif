@@ -1,0 +1,72 @@
+# Front end himasif.id di VPSNerds. Cara pakai: docs/vpsnerds.md
+name: himasif-fe
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+services:
+  web:
+    <<: *hardening
+    image: himasif-fe:${TAG:-latest}
+    container_name: himasif-fe
+    env_file: ${FE_ENV:-/home/enowx/.config/himasif-fe/fe.env}
+    ports:
+      - "127.0.0.1:8895:3000" # draft lewat tunnel cloudflared
+    volumes:
+      - cache:/cache
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.5
+    pids_limit: 200
+    init: true
+    tmpfs: [/tmp]
+
+  # Proxy publik KHUSUS himasif.id: tanpa docker.sock dan tanpa rute ke app lain. Port 80/443 IP publik diarahkan
+  # ke IP container ini oleh himasif-edge-net (bukan ports:, karena 0.0.0.0:80/443 sudah dipakai Traefik Coolify,
+  # yang tetap tertutup dari internet).
+  edge:
+    <<: *hardening
+    image: traefik:v3.8
+    container_name: himasif-edge
+    command:
+      - --providers.file.directory=/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.transport.respondingtimeouts.readtimeout=30s
+      - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=30s
+      - --entrypoints.websecure.transport.respondingtimeouts.idletimeout=120s
+      - --certificatesresolvers.le.acme.storage=/acme/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --global.aliasheadersstrategy=delete # X_Real_Ip dkk. tidak bisa menyamar
+      - --ping=true # :8080, hanya di dalam container
+      - --log.level=INFO
+      - --global.sendanonymoususage=false
+      - --global.checknewversion=false
+      # Tanpa access log: URL magic link voting memuat token.
+    cap_add: [NET_BIND_SERVICE]
+    volumes:
+      - ./edge:/dynamic:ro
+      - acme:/acme
+    networks:
+      default: {}
+      edge: { ipv4_address: 10.0.240.2, gw_priority: 1 } # balasan ke internet harus lewat jaringan ini
+    mem_limit: 192m
+    cpus: 1
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping=true"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  cache:
+  acme:
+networks:
+  edge:
+    driver_opts: { com.docker.network.bridge.name: br-himasif }
+    ipam: { config: [{ subnet: 10.0.240.0/24 }] }

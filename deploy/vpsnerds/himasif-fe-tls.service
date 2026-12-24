@@ -1,0 +1,5 @@
+[Unit]
+Description=Sertifikat himasif.id begitu DNS menunjuk ke sini
+[Service]
+Type=oneshot
+ExecStart=/bin/bash %h/ops/himasif-fe/src/deploy/vpsnerds/tls-when-ready.sh

@@ -1,0 +1,11 @@
+[Unit]
+Description=Arahkan 80/443 publik ke proxy himasif.id (himasif-edge)
+After=network-online.target ufw.service docker.service
+Wants=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/himasif-edge-net up
+ExecStop=/usr/local/sbin/himasif-edge-net down
+[Install]
+WantedBy=multi-user.target

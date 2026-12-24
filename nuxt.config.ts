@@ -11,9 +11,17 @@ export default defineNuxtConfig({
     // Asal file /media/** (proxy storage BE). Kosong = origin beApiBase + "/storage".
     // Di Vercel: NUXT_BE_MEDIA_BASE (opsional), mis. https://preview.himasif.id/storage.
     beMediaBase: "",
+    // Hosting selain Vercel (docs/vpsnerds.md). Semua kosong di Vercel.
+    clientIpHeader: "", // NUXT_CLIENT_IP_HEADER
+    indexHosts: "", // NUXT_INDEX_HOSTS: bila diisi, hostname lain mendapat noindex
+    mediaCacheDir: "", // NUXT_MEDIA_CACHE_DIR: aktifkan cache disk /media
+    mediaCacheMaxMb: 2048, // NUXT_MEDIA_CACHE_MAX_MB
     public: {
       // /app/vote?preview-reveal=1 hanya untuk staging/preview/lokal, tidak pernah di production.
-      revealPreview: process.env.VERCEL_ENV !== "production",
+      // Di luar Vercel VERCEL_ENV kosong: hanya menyala saat `nuxt dev`.
+      revealPreview: process.env.VERCEL_ENV
+        ? process.env.VERCEL_ENV !== "production"
+        : process.env.NODE_ENV !== "production",
     },
   },
 
@@ -30,6 +38,12 @@ export default defineNuxtConfig({
   // Proxy supaya address bar tetap di himasif.id/paste/{hash}.
   routeRules: {
     "/paste/**": { proxy: "https://v2.himasif.id/paste/**" },
+    // Sama dengan vercel.json, supaya berlaku juga di luar Vercel.
+    "/app/vote/**": {
+      headers: {
+        "Content-Security-Policy": "frame-ancestors 'self' https://*.himasif.id https://himasif.id",
+      },
+    },
     // Magic link voting: token ada di URL. Jangan bocor lewat Referer / cache.
     "/app/vote/masuk": {
       headers: {
