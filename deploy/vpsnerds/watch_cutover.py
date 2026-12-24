@@ -81,6 +81,8 @@ def run(verify=True):
     check("API", page("/api/be/setting", b"{", "application/json"))
     check("gambar", page("/media/121/TemuAlumni.png", b"PNG", "image/png"))
 
+    check("berkas besar utuh", lambda: ((n := len(get("himasif.id", "/img/1.jpg", verify=verify)[2])) == 3020837, f"{n} B"))
+
     def video():
         st, h, b, _ = get("himasif.id", "/media/593/0413%281%29.mp4", {"Range": "bytes=0-99"}, verify=verify)
         return st == 206 and len(b) == 100, f"{st} {h.get('content-range')}"

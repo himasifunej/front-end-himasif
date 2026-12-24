@@ -23,8 +23,14 @@ sudo docker buildx build --builder himasif-fe --load -t "himasif-fe:$tag" "$SRC"
 sudo docker buildx stop himasif-fe >/dev/null
 
 cp "$SRC/deploy/vpsnerds/compose.yml" "$BASE/compose.yml"
-# Rute proxy hanya disalin bila belum ada: setelah cutover berisi status sertifikat (tls-when-ready.sh).
-mkdir -p "$BASE/edge"; [ -f "$BASE/edge/himasif.yaml" ] || cp "$SRC/deploy/vpsnerds/edge/himasif.yaml" "$BASE/edge/"
+# Rute proxy: ambil yang baru, pertahankan hostname yang sertifikatnya sudah dinyalakan tls-when-ready.sh.
+mkdir -p "$BASE/edge"
+routes=$(cat "$SRC/deploy/vpsnerds/edge/himasif.yaml")
+for h in himasif.id www.himasif.id; do
+  grep -qsF "certResolver: le } # $h" "$BASE/edge/himasif.yaml" &&
+    routes=$(sed -E "s/tls: \{\} # ${h//./\\.}\$/tls: { certResolver: le } # $h/" <<<"$routes")
+done
+[ "$routes" = "$(cat "$BASE/edge/himasif.yaml" 2>/dev/null)" ] || printf '%s\n' "$routes" >"$BASE/edge/himasif.yaml"
 up() { echo "TAG=$1" >"$BASE/.env"; (cd "$BASE" && sudo docker compose up -d --wait --wait-timeout 90); }
 if up "$tag"; then
   echo "live: $tag (sebelumnya: ${prev:-tidak ada})"

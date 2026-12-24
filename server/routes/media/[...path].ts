@@ -14,8 +14,8 @@
  *   cache disk di server ini bila NUXT_MEDIA_CACHE_DIR diisi (server/utils/mediaCache.ts).
  */
 import type { H3Event } from "h3";
-import { pipeline } from "node:stream/promises";
-import { createMediaCache, notModified, parseRange } from "../../utils/mediaCache";
+import { createMediaCache } from "../../utils/mediaCache";
+import { endEmpty, serveCachedFile } from "../../utils/serveCachedFile";
 import { encodeStoragePath, isAllowedMediaType, safeStoragePath } from "../../../utils/media";
 
 const UPSTREAM_TIMEOUT_MS = 20_000;
@@ -66,11 +66,6 @@ function setMediaHeaders(event: H3Event) {
   setResponseHeader(event, "cross-origin-resource-policy", "same-site");
 }
 
-/** Akhiri respons tanpa body dengan status yang sudah diset (h3 mengubah `return null` jadi 204). */
-function endEmpty(event: H3Event) {
-  event.node.res.end();
-}
-
 export default defineEventHandler(async (event) => {
   const method = event.method.toUpperCase();
   if (method !== "GET" && method !== "HEAD") {
@@ -105,40 +100,8 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 502, statusMessage: "Bad Gateway" });
     }
     if (r.kind === "hit") {
-      const { meta, file } = r;
-      try {
-        setMediaHeaders(event);
-        setResponseHeader(event, "x-media-cache", r.state);
-        setResponseHeader(event, "accept-ranges", "bytes");
-        if (meta.etag) setResponseHeader(event, "etag", meta.etag);
-        if (meta.lastModified) setResponseHeader(event, "last-modified", meta.lastModified);
-        if (notModified(meta, getRequestHeader(event, "if-none-match"), getRequestHeader(event, "if-modified-since"))) {
-          setResponseStatus(event, 304);
-          return endEmpty(event);
-        }
-        const ifRange = getRequestHeader(event, "if-range");
-        const range =
-          !ifRange || ifRange === meta.etag || ifRange === meta.lastModified
-            ? parseRange(getRequestHeader(event, "range"), meta.size)
-            : null;
-        if (range === "invalid") {
-          setResponseStatus(event, 416);
-          setResponseHeader(event, "content-range", `bytes */${meta.size}`);
-          setResponseHeader(event, "cache-control", "no-store");
-          return endEmpty(event);
-        }
-        const { start, end } = range ?? { start: 0, end: meta.size - 1 };
-        setResponseStatus(event, range ? 206 : 200);
-        setResponseHeader(event, "content-type", meta.type);
-        setResponseHeader(event, "content-length", end - start + 1);
-        if (range) setResponseHeader(event, "content-range", `bytes ${start}-${end}/${meta.size}`);
-        if (method === "HEAD" || meta.size === 0) return endEmpty(event);
-        // Pengunjung yang menutup halaman di tengah jalan bukan kesalahan.
-        await pipeline(file.createReadStream({ start, end, autoClose: false }), event.node.res).catch(() => {});
-        return;
-      } finally {
-        await file.close().catch(() => {});
-      }
+      setMediaHeaders(event);
+      return serveCachedFile(event, r);
     }
     // "bypass": file terlalu besar untuk cache, teruskan langsung di bawah.
   }

@@ -18,8 +18,8 @@ services:
       - "127.0.0.1:8895:3000" # draft lewat tunnel cloudflared
     volumes:
       - cache:/cache
-    mem_limit: 512m
-    memswap_limit: 512m
+    mem_limit: 768m
+    memswap_limit: 768m
     cpus: 1.5
     pids_limit: 200
     init: true
@@ -55,7 +55,8 @@ services:
     networks:
       default: {}
       edge: { ipv4_address: 10.0.240.2, gw_priority: 1 } # balasan ke internet harus lewat jaringan ini
-    mem_limit: 192m
+    tmpfs: ["/tmp:size=64m"] # penampung middleware body
+    mem_limit: 256m
     cpus: 1
     pids_limit: 200
     healthcheck:

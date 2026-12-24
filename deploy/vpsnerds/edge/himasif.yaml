@@ -19,6 +19,13 @@ http:
     apex:
       entryPoints: [websecure]
       rule: Host(`himasif.id`)
+      middlewares: [limit, inflight, headers, gzip]
+      service: fe
+      tls: {} # himasif.id
+    # Hanya rute yang menerima body: buffering juga menampung respons, jadi jangan dipasang untuk gambar/video.
+    apex-body:
+      entryPoints: [websecure]
+      rule: Host(`himasif.id`) && (PathPrefix(`/api/`) || PathPrefix(`/webhooks/`) || PathPrefix(`/paste/`))
       middlewares: [limit, inflight, body, headers, gzip]
       service: fe
       tls: {} # himasif.id

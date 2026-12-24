@@ -3,7 +3,7 @@
 Dibuat 24 Des 2026. himasif.id mati sejak 20 Des karena team Vercel Hobby melewati batas transfer (402
 `DEPLOYMENT_DISABLED`). Hanya front end yang pindah; BE tetap di cPanel (`v2.himasif.id`).
 
-**Status: siap produksi untuk himasif.id dan www; menunggu perubahan DNS oleh owner.** Hostname draft (noindex):
+**Status: LIVE di himasif.id sejak 24 Des 2026 17.34 UTC (25 Des 00.34 WIB).** Hostname draft (noindex):
 https://fe-himasif.tiyoouw.my.id.
 Draft memakai BE produksi: login, voting, dan formulir di draft adalah sungguhan.
 
@@ -17,9 +17,11 @@ pencegahan, minta admin hosting (IDCloudHost, akun `himasifi`) memasukkan **139.
 pengunjung -> Cloudflare -> tunnel vpsnerds -> 127.0.0.1:8895 -> container himasif-fe (Nitro node-server) -> v2.himasif.id
 ```
 - `~/ops/himasif-fe/`: `src/`, `compose.yml`, `.env` (`TAG`). Rahasia: `~/.config/himasif-fe/fe.env` (0600).
-- Container: 512 MB, 1,5 CPU, `unless-stopped`, read-only, health check `/api/health` (tidak memanggil BE).
+- Container: 768 MB, 1,5 CPU, `unless-stopped`, read-only, health check `/api/health` (tidak memanggil BE).
 - Volume `cache`: `/media` di disk, maksimal 2 GB (LRU), dicek ulang tiap 24 jam, paling banyak 6 pengambilan
   paralel ke BE. BE mati atau menantang: salinan lama tetap disajikan. Header `x-media-cache: HIT|MISS|STALE`.
+- `/_ipx` (hasil `<NuxtImg>`) juga di-cache di disk, maksimal 256 MB, paling banyak 2 diproses bersamaan. Tanpa ini
+  sharp memproses ulang gambar untuk setiap pengunjung dan container kehabisan memori (terjadi 24 Des 17.37 UTC).
 - Deploy: `bash ~/ops/himasif-fe/src/deploy/vpsnerds/deploy.sh main`. Build ±1 menit dengan batas 3 GB / 2 CPU.
   **Merge ke main tidak lagi otomatis live**; jalankan perintah ini.
 
